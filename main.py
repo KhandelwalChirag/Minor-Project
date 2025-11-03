@@ -3,7 +3,14 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 from backtester import CustomBacktester
-from strategies import generate_ma_signals, generate_hybrid_signals # Import both
+# ... other imports ...
+from strategies import (
+    generate_ma_signals, 
+    generate_hybrid_signals,
+    generate_bollinger_signals, 
+    generate_rsi_signals,       
+    generate_momentum_signals   
+)
 
 # --- Configuration ---
 DATA_DIR = Path("data")
@@ -11,7 +18,7 @@ PRICE_FILE = DATA_DIR / "aapl_daily.csv"
 INITIAL_CAPITAL = 100000
 MA_SHORT = 50
 MA_LONG = 100
-SENTIMENT_THRESH = 0.2 
+SENTIMENT_THRESH = 0
 
 def load_data(filepath):
     """
@@ -20,10 +27,9 @@ def load_data(filepath):
     if not filepath.exists():
         raise FileNotFoundError(f"Price file not found at {filepath}")
         
-    # FIX: Use skiprows=[1] to skip the bad 'AAPL' row
+    
     data = pd.read_csv(filepath, parse_dates=['Date'], skiprows=[1])
     
-    # Drop any NaNs from the price data itself
     data = data.dropna(subset=['Date', 'Close'])
     return data
 
@@ -31,7 +37,7 @@ def run_backtest(strategy_df, capital, cost):
     """
     Helper function to run the backtester and return results.
     """
-    # CRITICAL: Drop NaNs from MAs before running backtest
+
     strategy_df = strategy_df.dropna().reset_index(drop=True)
     
     if strategy_df.empty:
@@ -47,9 +53,6 @@ def run_backtest(strategy_df, capital, cost):
     return results
 
 def plot_results(results_list, title="Strategy Comparison"):
-    """
-    Plots the equity curves for all a list of backtest results.
-    """
     plt.figure(figsize=(14, 7))
     
     for result_info in results_list:
@@ -74,8 +77,7 @@ def main():
 
     # --- 1. Run "Buy and Hold" ---
     print("Running 1: Buy and Hold")
-    # To get a "Buy and Hold" equity, we can just use the price data.
-    # We'll normalize it by the initial capital.
+    
     buy_hold_data = price_data.copy().dropna()
     start_price = buy_hold_data['Close'].iloc[0]
     buy_hold_equity = (buy_hold_data['Close'] / start_price) * INITIAL_CAPITAL
@@ -95,7 +97,6 @@ def main():
     metrics_summary['Buy & Hold'] = {'TotalReturn': total_return_bh, 'SharpeRatio': 'N/A', 'MaxDrawdown': 'N/A'}
 
 
-    # --- 2. Run "Quant-Only (MA Crossover)" ---
     print("Running 2: Quant-Only (MA Crossover)")
     ma_strategy_df = generate_ma_signals(price_data, MA_SHORT, MA_LONG)
     ma_results = run_backtest(ma_strategy_df, INITIAL_CAPITAL, 0.001)
@@ -108,7 +109,6 @@ def main():
             'MaxDrawdown': ma_results['MaxDrawdown']
         }
 
-    # --- 3. Run "Hybrid (MA + Sentiment)" ---
     print("Running 3: Hybrid (MA + Sentiment)")
     hybrid_strategy_df = generate_hybrid_signals(
         price_data, MA_SHORT, MA_LONG, SENTIMENT_THRESH
@@ -122,8 +122,41 @@ def main():
             'SharpeRatio': hybrid_results['SharpeRatio'],
             'MaxDrawdown': hybrid_results['MaxDrawdown']
         }
+    print("Running 4: Mean Reversion (Bollinger)")
+    bollinger_strategy_df = generate_bollinger_signals(price_data, window=20)
+    bollinger_results = run_backtest(bollinger_strategy_df, INITIAL_CAPITAL, 0.001)
+    
+    if bollinger_results:
+        results_list.append({'label': 'Mean Reversion (Bollinger)', 'results': bollinger_results})
+        metrics_summary['Mean Reversion (Bollinger)'] = {
+            'TotalReturn': bollinger_results['TotalReturn'],
+            'SharpeRatio': bollinger_results['SharpeRatio'],
+            'MaxDrawdown': bollinger_results['MaxDrawdown']
+        }
 
-    # --- 4. Print Summary Table ---
+    print("Running 5: Momentum (RSI)")
+    rsi_strategy_df = generate_rsi_signals(price_data, window=14)
+    rsi_results = run_backtest(rsi_strategy_df, INITIAL_CAPITAL, 0.001)
+    
+    if rsi_results:
+        results_list.append({'label': 'Momentum (RSI)', 'results': rsi_results})
+        metrics_summary['Momentum (RSI)'] = {
+            'TotalReturn': rsi_results['TotalReturn'],
+            'SharpeRatio': rsi_results['SharpeRatio'],
+            'MaxDrawdown': rsi_results['MaxDrawdown']
+        }
+
+    print("Running 6: Pure Momentum (60-day)")
+    momentum_strategy_df = generate_momentum_signals(price_data, window=60)
+    momentum_results = run_backtest(momentum_strategy_df, INITIAL_CAPITAL, 0.001)
+    
+    if momentum_results:
+        results_list.append({'label': 'Pure Momentum (60d)', 'results': momentum_results})
+        metrics_summary['Pure Momentum (60d)'] = {
+            'TotalReturn': momentum_results['TotalReturn'],
+            'SharpeRatio': momentum_results['SharpeRatio'],
+            'MaxDrawdown': momentum_results['MaxDrawdown']
+        }
     print("\n--- PERFORMANCE SUMMARY ---")
     print(f"{'Strategy':<25} | {'Total Return':<15} | {'Sharpe Ratio':<15} | {'Max Drawdown':<15}")
     print("-" * 75)
@@ -132,8 +165,7 @@ def main():
         tr = metrics['TotalReturn']
         sr = metrics['SharpeRatio']
         mdd = metrics['MaxDrawdown']
-        
-        # Format them nicely
+
         tr_str = f"{tr * 100:.2f}%" if isinstance(tr, (int, float)) else "N/A"
         sr_str = f"{sr:.2f}" if isinstance(sr, (int, float)) else "N/A"
         mdd_str = f"{mdd * 100:.2f}%" if isinstance(mdd, (int, float)) else "N/A"
@@ -141,7 +173,6 @@ def main():
         print(f"{strategy:<25} | {tr_str:<15} | {sr_str:<15} | {mdd_str:<15}")
     print("-" * 75)
 
-    # --- 5. Plot Results ---
     print("\nPlotting equity curves...")
     plot_results(results_list)
 

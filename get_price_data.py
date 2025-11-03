@@ -2,12 +2,12 @@ import yfinance as yf
 import pandas as pd
 from pathlib import Path
 
-# --- Configuration ---
-TICKERS = ['AAPL', 'QQQ']
+# Configuration 
+TICKERS = ['MSFT', 'QQQ']
 START_DATE = "2015-01-01"
-END_DATE = "2025-10-31" # Using a recent date for better data availability
+END_DATE = "2025-10-31" 
 DATA_DIR = Path("data")
-# ---------------------
+
 
 def download_price_data():
 

@@ -6,7 +6,7 @@ import time
 
 # Configuration 
 
-TICKER = 'AAPL'
+TICKER = 'MSFT'
 DATA_DIR = Path("data")
 
 HEADERS = {

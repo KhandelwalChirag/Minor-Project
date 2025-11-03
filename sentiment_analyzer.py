@@ -6,8 +6,8 @@ from tqdm import tqdm
 
 MODEL_NAME = "ProsusAI/finbert"
 DATA_DIR = Path("data")
-NEWS_FILE = DATA_DIR / "aapl_news.csv"
-OUTPUT_FILE = DATA_DIR / "aapl_daily_sentiment.csv"
+NEWS_FILE = DATA_DIR / "msft_news.csv"
+OUTPUT_FILE = DATA_DIR / "msft_daily_sentiment.csv"
 BATCH_SIZE = 25 # Process 25 headlines in a batch
 
 def clean_finviz_dates(df):
